@@ -1,6 +1,6 @@
 # Web API LogisticsEngine
 
-La Web API è un adapter HTTP sottile sopra l'Application. I controller non implementano regole di business: costruiscono command o query e li inviano a MediatR tramite `ISender`. Gli handler coordinano dominio e repository; i controller traducono i `Result` in status HTTP e `ProblemDetails`.
+I controller in WebApi non implementano regole di business: costruiscono command o query e li inviano a MediatR tramite `IMediatr`. Gli handler coordinano dominio e repository.
 
 ## Requisiti
 
@@ -26,14 +26,7 @@ In ambiente `Development` la documentazione interattiva è disponibile qui:
 http://localhost:5003/swagger
 ```
 
-La specifica JSON della versione corrente è:
-
-```text
-http://localhost:5003/swagger/v1/swagger.json
-```
-
-Swagger UI è esposta solo in sviluppo. Il file [LogisticsEngine.Api.http](../backend/src/LogisticsEngine.Api/LogisticsEngine.Api.http) contiene chiamate di esempio utilizzabili con REST Client per VS Code o editor compatibili.
-
+Swagger UI è esposta solo in sviluppo.
 In sviluppo, CORS consente solo gli origin dei due profili locali (`http://localhost:5003` e `https://localhost:7259`). Questo copre anche il caso in cui una pagina Swagger aperta su HTTP segua la redirezione dell'API verso HTTPS, cambiando porta/origin. In produzione questa policy non è attiva: configura gli origin reali dei client browser prima di abilitarli.
 
 ## Versionamento API
@@ -59,29 +52,8 @@ Per modifiche compatibili, preferisci aggiungere campi opzionali o nuovi endpoin
 | `POST` | `/api/v1/hubs` | Crea un Hub |
 | `PUT` | `/api/v1/hubs/{id}` | Aggiorna nome e zona |
 | `DELETE` | `/api/v1/hubs/{id}` | Elimina un Hub |
-| `GET` | `/api/v1/hubs/algorithms/sort?property=Name` | Ordina per `Id`, `Name` o `Zone` |
 | `GET` | `/api/v1/hubs/algorithms/groups-by-zone` | Raggruppa per zona |
-| `GET` | `/api/v1/hubs/algorithms/collections` | Mostra queue, stack, hashmap e set |
-| `GET` | `/api/v1/hubs/algorithms/binary-tree` | Visita in-order dell'albero binario |
-| `GET` | `/api/v1/hubs/algorithms/trie?prefix=Mi` | Cerca per prefisso del nome |
-| `POST` | `/api/v1/hubs/connections` | Aggiunge un collegamento bidirezionale pesato |
-| `GET` | `/api/v1/hubs/connections` | Elenca i collegamenti |
-| `GET` | `/api/v1/hubs/algorithms/shortest-path?originId={id}&destinationId={id}` | Dijkstra |
-| `GET` | `/api/v1/hubs/algorithms/traversal?originId={id}&traversal=BreadthFirst` | BFS o DFS |
-| `GET` | `/api/v1/hubs/algorithms/simple-paths?originId={id}&destinationId={id}&maximumPaths=10` | Backtracking, con limite al numero di risultati |
-
-Per usare gli algoritmi sul grafo, crea almeno due Hub e collegali. La distanza deve essere positiva.
-
-```http
-POST http://localhost:5003/api/v1/hubs/connections
-Content-Type: application/json
-
-{
-  "firstHubId": "00000000-0000-0000-0000-000000000001",
-  "secondHubId": "00000000-0000-0000-0000-000000000002",
-  "distance": 12.5
-}
-```
+|
 
 Usa gli ID realmente restituiti dalla creazione degli Hub.
 
@@ -95,15 +67,6 @@ Usa gli ID realmente restituiti dalla creazione degli Hub.
 | `PUT` | `/api/v1/shipments/{id}/status` | Richiede una transizione di stato |
 | `DELETE` | `/api/v1/shipments/{id}` | Elimina una spedizione |
 
-```http
-POST http://localhost:5003/api/v1/shipments
-Content-Type: application/json
-
-{
-  "trackingNumber": "ABCD1234"
-}
-```
-
 Gli enum sono serializzati come stringhe. Per lo stato sono disponibili `Created`, `InTransit`, `Delivered` e `Cancelled`; le transizioni consentite sono verificate dall'entità Shipment.
 
 ## Convenzioni e buone pratiche
@@ -115,20 +78,5 @@ Queste convenzioni sono applicate agli endpoint v1:
 - **Validazione nel posto giusto:** gli input passano ai validator FluentValidation e alle invarianti del Domain. Il controller si limita a inoltrare la richiesta.
 - **Status coerenti:** `201 Created` per la creazione, con `Location`; `204 No Content` per aggiornamenti/eliminazioni; `400` per input o regole non validi; `404` per risorse mancanti.
 - **Errori uniformi:** i fallimenti applicativi sono restituiti come `ProblemDetails`, non come messaggi testuali ad hoc.
-- **Cancellazione:** i controller inoltrano il `CancellationToken` a MediatR, così i client possono interrompere una richiesta non più necessaria.
-- **Enum JSON leggibili:** gli enum sono serializzati con nomi stringa invece di valori numerici.
 - **HTTPS e documentazione:** HTTPS redirection è attiva; Swagger UI e la specifica sono esposte in sviluppo.
 - **Health check:** `GET /health` consente un controllo minimo che il processo API risponda.
-
-## Da fare prima di un uso produttivo
-
-Questa API è una demo didattica con persistenza su file JSON. Prima di esporla in un ambiente condiviso o pubblico:
-
-- aggiungi autenticazione, autorizzazione per ruolo e rate limiting; al momento gli endpoint applicativi sono pubblici;
-- applica paginazione e limiti alle query che restituiscono collezioni, soprattutto `GET /hubs`, `GET /shipments` e i cammini semplici;
-- definisci un handler globale delle eccezioni e logging strutturato, evitando di esporre dettagli interni;
-- aggiungi test HTTP d'integrazione e controlli di compatibilità per lo schema OpenAPI;
-- sposta la persistenza JSON su un archivio adatto alla concorrenza e configura backup e gestione dei dati;
-- valuta CORS solo quando è noto il dominio dei client browser; evita policy permissive non necessarie.
-
-Swagger UI in sviluppo non è una misura di sicurezza: l'accesso ai dati deve essere protetto dall'autenticazione e dall'autorizzazione dell'API.
